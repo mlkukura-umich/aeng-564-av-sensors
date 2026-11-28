@@ -1,0 +1,9 @@
+# Local-only deps -- for the analysis/visualization scripts under src/, run
+# on a Mac (no GPU needed). The GPU-bound detector setup/inference/eval lives
+# entirely in colab/pointpillars_kitti.ipynb instead.
+numpy
+pandas
+matplotlib
+scipy
+open3d
+opencv-python
