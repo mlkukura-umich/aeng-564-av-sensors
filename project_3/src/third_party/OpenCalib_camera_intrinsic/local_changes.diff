@@ -1,0 +1,45 @@
+diff --git a/camera_intrinsic/intrinsic_calib/CMakeLists.txt b/camera_intrinsic/intrinsic_calib/CMakeLists.txt
+index 368a76b..b02fd73 100755
+--- a/camera_intrinsic/intrinsic_calib/CMakeLists.txt
++++ b/camera_intrinsic/intrinsic_calib/CMakeLists.txt
+@@ -1,7 +1,7 @@
+ cmake_minimum_required(VERSION 3.5)
+ project(CameraCalibration C CXX)
+-set(CMAKE_CXX_FLAGS "-std=c++11 -g -Wall")
+-set(CMAKE_CXX_STANDARD 14)
++set(CMAKE_CXX_FLAGS "-g -Wall")
++set(CMAKE_CXX_STANDARD 17)
+ 
+ find_package(OpenCV REQUIRED)
+ 
+@@ -18,7 +18,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
+ 
+ file(GLOB_RECURSE PARSER_PATH src/*.cpp)
+ add_library(${PROJECT_NAME} STATIC ${PARSER_PATH})
+-target_link_libraries(${PROJECT_NAME} libjsoncpp.a ${OpenCV_LIBS} ${Boost_SYSTEM_LIBRARY})
++target_link_libraries(${PROJECT_NAME} ${OpenCV_LIBS})
+ 
+ add_executable(run_intrinsic_calibration src/run_intrinsic_calibration.cpp )
+ target_link_libraries(run_intrinsic_calibration ${PROJECT_NAME})
+\ No newline at end of file
+diff --git a/camera_intrinsic/intrinsic_calib/src/run_intrinsic_calibration.cpp b/camera_intrinsic/intrinsic_calib/src/run_intrinsic_calibration.cpp
+index c77177d..2c47647 100755
+--- a/camera_intrinsic/intrinsic_calib/src/run_intrinsic_calibration.cpp
++++ b/camera_intrinsic/intrinsic_calib/src/run_intrinsic_calibration.cpp
+@@ -21,9 +21,12 @@ int main(int argc, char** argv){
+     }
+     
+     std::string input_image_path = argv[1];
+-    cv::Mat image = cv::imread(input_image_path.c_str(), 0);
+-    
++    // local change: board geometry as optional arguments (upstream hard-codes 50 mm squares and 15 x 17 internal corners)
++    int grid_size_mm = argc > 2 ? std::atoi(argv[2]) : 50;
++    int corner_width = argc > 3 ? std::atoi(argv[3]) : 15;
++    int corner_height = argc > 4 ? std::atoi(argv[4]) : 17;
++
+     IntrinsicCalibration calibrator;
+-    calibrator.Calibrate(input_image_path);
++    calibrator.Calibrate(input_image_path, grid_size_mm, corner_width, corner_height);
+     return 0;
+ }
+\ No newline at end of file

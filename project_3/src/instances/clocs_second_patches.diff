@@ -1,0 +1,1302 @@
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/configs/car.fhd.config CLOCs/second/configs/car.fhd.config
+--- /tmp/clocs_upstream/second/configs/car.fhd.config	2026-12-08 17:05:01
++++ CLOCs/second/configs/car.fhd.config	2026-12-06 18:43:28
+@@ -107,7 +107,7 @@
+   prefetch_size : 25
+   max_number_of_voxels: 16000 # to support batchsize=2 in 1080Ti, original 16000
+   shuffle_points: true
+-  num_workers: 3
++  num_workers: 0
+   groundtruth_localization_noise_std: [1.0, 1.0, 0.5]
+   # groundtruth_rotation_uniform_noise: [-0.3141592654, 0.3141592654]
+   # groundtruth_rotation_uniform_noise: [-1.57, 1.57]
+@@ -120,7 +120,7 @@
+   groundtruth_points_drop_percentage: 0.0
+   groundtruth_drop_max_keep_points: 15
+   database_sampler {
+-    database_info_path: "/home/xi/KITTI_DATASET_ROOT/kitti_dbinfos_train.pkl"
++    database_info_path: "/root/CLOCs/clocs_train_subset/kitti_dbinfos_train.pkl"
+     sample_groups {
+       name_to_max_num {
+         key: "Car"
+@@ -146,8 +146,8 @@
+ 
+   remove_unknown_examples: false
+   remove_environment: false
+-  kitti_info_path: "/home/xi/KITTI_DATASET_ROOT/kitti_infos_train.pkl"
+-  kitti_root_path: "/home/xi/KITTI_DATASET_ROOT"
++  kitti_info_path: "/root/CLOCs/clocs_train_subset/kitti_infos_train.pkl"
++  kitti_root_path: "/root/CLOCs/clocs_train_subset"
+ }
+ 
+ train_config: {
+@@ -173,7 +173,7 @@
+   enable_mixed_precision: false # for fp16 training, don't use this.
+   loss_scale_factor : 512.0
+   clear_metrics_every_epoch: true
+-  detection_2d_path: "../d2_detection_data"
++  detection_2d_path: "/root/CLOCs/clocs_train_subset/d2_detection_data"
+ }
+ 
+ eval_input_reader: {
+@@ -182,10 +182,10 @@
+   prefetch_size : 25
+   max_number_of_voxels: 16000
+   shuffle_points: false
+-  num_workers: 3
++  num_workers: 0
+   anchor_area_threshold: -1
+   remove_environment: false
+-  kitti_info_path: "/home/xi/KITTI_DATASET_ROOT/kitti_infos_val.pkl"
++  kitti_info_path: "/root/CLOCs/clocs_train_subset/kitti_infos_val.pkl"
+   #kitti_info_path: "/home/xi/KITTI_DATASET_ROOT/kitti_infos_test.pkl"
+-  kitti_root_path: "/home/xi/KITTI_DATASET_ROOT"
++  kitti_root_path: "/root/CLOCs/clocs_train_subset"
+ }
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/configs/car1500.config CLOCs/second/configs/car1500.config
+--- /tmp/clocs_upstream/second/configs/car1500.config	1969-12-31 19:00:00
++++ CLOCs/second/configs/car1500.config	2026-12-07 21:06:27
+@@ -0,0 +1,191 @@
++model: {
++  second: {
++    voxel_generator {
++      point_cloud_range : [0, -40, -3, 70.4, 40, 1]
++      # point_cloud_range : [0, -32.0, -3, 52.8, 32.0, 1]
++      voxel_size : [0.05, 0.05, 0.1]   # original is 0.05,0.05,0.1
++      max_number_of_points_per_voxel : 5   # original is 5
++    }
++
++    voxel_feature_extractor: {
++      module_class_name: "VoxelFeatureExtractorV3"
++      num_filters: [16]
++      with_distance: false
++      num_input_features: 4
++    }
++    middle_feature_extractor: {
++      module_class_name: "SpMiddleFHD"
++      # num_filters_down1: [] # protobuf don't support empty list.
++      # num_filters_down2: []
++      downsample_factor: 8
++      num_input_features: 4
++    }
++    rpn: {
++      module_class_name: "RPNV2"
++      layer_nums: [5, 5]
++      layer_strides: [1, 2]
++      num_filters: [128, 256]
++      upsample_strides: [1, 2]
++      num_upsample_filters: [256, 256]
++      use_groupnorm: false
++      num_groups: 32
++      num_input_features: 128
++    }
++    loss: {
++      classification_loss: {
++        weighted_sigmoid_focal: {
++          alpha: 0.25
++          gamma: 2.0
++          anchorwise_output: true
++        }
++      }
++      localization_loss: {
++        weighted_smooth_l1: {
++          sigma: 3.0
++          code_weight: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
++        }
++      }
++      classification_weight: 1.0   #original 1.0
++      localization_weight: 2.0
++    }
++    # Outputs
++    use_sigmoid_score: true
++    encode_background_as_zeros: true
++    encode_rad_error_by_sin: true
++
++    use_direction_classifier: true # this can help for orientation benchmark
++    direction_loss_weight: 0.2 # enough.
++    use_aux_classifier: false
++    # Loss
++    pos_class_weight: 1.0
++    neg_class_weight: 1.0
++
++    loss_norm_type: NormByNumPositives
++    # Postprocess
++    post_center_limit_range: [0, -40, -3.0, 70.4, 40, 0.0]
++    use_rotate_nms: true
++    use_multi_class_nms: false
++    nms_pre_max_size: 1000
++    nms_post_max_size: 100
++    nms_score_threshold: 0.2
++    nms_iou_threshold: 0.01
++
++    use_bev: false
++    num_point_features: 4
++    without_reflectivity: false
++    box_coder: {
++      ground_box3d_coder: {
++        linear_dim: false
++        encode_angle_vector: false
++      }
++    }
++    target_assigner: {
++      anchor_generators: {
++        anchor_generator_range: {
++          sizes: [1.6, 3.9, 1.56] # wlh
++          anchor_ranges: [0, -40.0, -1.78, 70.4, 40.0, -1.78] # carefully set z center, the original one is -1.78
++          rotations: [0, 1.57] # DON'T modify this unless you are very familiar with my code.
++          matched_threshold : 0.6
++          unmatched_threshold : 0.45
++          class_name: "Car"
++        }
++      }
++      sample_positive_fraction : -1
++      sample_size : 512
++      region_similarity_calculator: {
++        nearest_iou_similarity: {
++        }
++      }
++    }
++  }
++}
++
++
++train_input_reader: {
++  max_num_epochs : 160
++  batch_size: 1
++  prefetch_size : 25
++  max_number_of_voxels: 16000 # to support batchsize=2 in 1080Ti, original 16000
++  shuffle_points: true
++  num_workers: 0
++  groundtruth_localization_noise_std: [1.0, 1.0, 0.5]
++  # groundtruth_rotation_uniform_noise: [-0.3141592654, 0.3141592654]
++  # groundtruth_rotation_uniform_noise: [-1.57, 1.57]
++  groundtruth_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_scaling_uniform_noise: [0.95, 1.05]
++  global_random_rotation_range_per_object: [0, 0] # pi/4 ~ 3pi/4
++  anchor_area_threshold: -1
++  remove_points_after_sample: true
++  groundtruth_points_drop_percentage: 0.0
++  groundtruth_drop_max_keep_points: 15
++  database_sampler {
++    database_info_path: "/root/clocs_big/kitti_dbinfos_train.pkl"
++    sample_groups {
++      name_to_max_num {
++        key: "Car"
++        value: 15
++      }
++    }
++    database_prep_steps {
++      filter_by_min_num_points {
++        min_num_point_pairs {
++          key: "Car"
++          value: 5
++        }
++      }
++    }
++    database_prep_steps {
++      filter_by_difficulty {
++        removed_difficulties: [-1]
++      }
++    }
++    global_random_rotation_range_per_object: [0, 0]
++    rate: 1.0
++  }
++
++  remove_unknown_examples: false
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_train.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
++
++train_config: {
++  optimizer: {
++    adam_optimizer: {
++      learning_rate: {
++        one_cycle: {
++          lr_max: 3e-3  # original 3e-3
++          moms: [0.95, 0.85]
++          div_factor: 10.0  #original 10
++          pct_start: 0.4
++        }
++      }
++      weight_decay: 0.01 # super converge. decrease this when you increase steps. og 0.01
++    }
++    fixed_weight_decay: true
++    use_moving_average: false
++  }
++  steps: 37120 #112215 #113715 #111360 # 619 * 50, super converge. increase this to achieve slightly better results original 30950
++  steps_per_eval: 3000
++  save_checkpoints_secs : 1800 # half hour 1800
++  save_summary_steps : 10
++  enable_mixed_precision: false # for fp16 training, don't use this.
++  loss_scale_factor : 512.0
++  clear_metrics_every_epoch: true
++  detection_2d_path: "/root/clocs_big/d2_detection_data"
++}
++
++eval_input_reader: {
++  batch_size: 1
++  max_num_epochs : 160
++  prefetch_size : 25
++  max_number_of_voxels: 16000
++  shuffle_points: false
++  num_workers: 0
++  anchor_area_threshold: -1
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_val.pkl"
++  #kitti_info_path: "/home/xi/KITTI_DATASET_ROOT/kitti_infos_test.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/configs/clocs_cyc.config CLOCs/second/configs/clocs_cyc.config
+--- /tmp/clocs_upstream/second/configs/clocs_cyc.config	1969-12-31 19:00:00
++++ CLOCs/second/configs/clocs_cyc.config	2026-12-07 14:34:02
+@@ -0,0 +1,191 @@
++model: {
++  second: {
++    voxel_generator {
++      point_cloud_range : [0, -40, -3, 70.4, 40, 1]
++      #point_cloud_range : [0, -32.0, -3, 52.8, 32.0, 1]
++      voxel_size : [0.05, 0.05, 0.1]
++      max_number_of_points_per_voxel : 5
++    }
++
++    voxel_feature_extractor: {
++      module_class_name: "VoxelFeatureExtractorV3"
++      num_filters: [16]
++      with_distance: false
++      num_input_features: 4
++    }
++    middle_feature_extractor: {
++      module_class_name: "SpMiddleFHD"
++      # num_filters_down1: [] # protobuf don't support empty list.
++      # num_filters_down2: []
++      downsample_factor: 8
++      num_input_features: 4
++    }
++    rpn: {
++      module_class_name: "RPNV2"
++      layer_nums: [5, 5]
++      layer_strides: [1, 2]
++      num_filters: [128, 256]
++      upsample_strides: [1, 2]
++      num_upsample_filters: [256, 256]
++      use_groupnorm: false
++      num_groups: 32
++      num_input_features: 128
++    }
++    loss: {
++      classification_loss: {
++        weighted_sigmoid_focal: {
++          alpha: 0.25
++          gamma: 2.0
++          anchorwise_output: true
++        }
++      }
++      localization_loss: {
++        weighted_smooth_l1: {
++          sigma: 3.0
++          code_weight: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
++        }
++      }
++      classification_weight: 1.0
++      localization_weight: 2.0
++    }
++    # Outputs
++    use_sigmoid_score: true
++    encode_background_as_zeros: true
++    encode_rad_error_by_sin: true
++
++    use_direction_classifier: true # this can help for orientation benchmark
++    direction_loss_weight: 0.2 # enough.
++    use_aux_classifier: false
++    # Loss
++    pos_class_weight: 1.0
++    neg_class_weight: 1.0
++
++    loss_norm_type: NormByNumPositives
++    # Postprocess
++    post_center_limit_range: [0, -40, -3.0, 70.4, 40, 0.0]
++    use_rotate_nms: true
++    use_multi_class_nms: false
++    nms_pre_max_size: 1000
++    nms_post_max_size: 100
++    nms_score_threshold: 0.3 # 0.4 in submit, but 0.3 can get better hard performance
++    nms_iou_threshold: 0.1
++
++    use_bev: false
++    num_point_features: 4
++    without_reflectivity: false
++    box_coder: {
++      ground_box3d_coder: {
++        linear_dim: false
++        encode_angle_vector: false
++      }
++    }
++    target_assigner: {
++      anchor_generators: {
++        anchor_generator_range: {
++          sizes: [0.6, 1.76, 1.73] # wlh
++          anchor_ranges: [0, -40.0, -1.45, 70.4, 40.0, -1.45] # carefully set z center
++          #anchor_ranges: [0, -32.0, -1.45, 52.8, 32.0, -1.45] # carefully set z center
++          rotations: [0, 1.57] # DON'T modify this unless you are very familiar with my code.
++          matched_threshold : 0.35
++          unmatched_threshold : 0.2
++          class_name: "Cyclist"
++        }
++      }
++      sample_positive_fraction : -1
++      sample_size : 512
++      region_similarity_calculator: {
++        nearest_iou_similarity: {
++        }
++      }
++    }
++  }
++}
++
++
++train_input_reader: {
++  max_num_epochs : 160
++  batch_size: 2 # sparse conv use 7633MB GPU memory when batch_size=3
++  prefetch_size : 25
++  max_number_of_voxels: 23000 # to support batchsize=2 in 1080Ti
++  shuffle_points: true
++  num_workers: 1
++  groundtruth_localization_noise_std: [1.0, 1.0, 0.5]
++  # groundtruth_rotation_uniform_noise: [-0.3141592654, 0.3141592654]
++  groundtruth_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_scaling_uniform_noise: [0.95, 1.05]
++  global_random_rotation_range_per_object: [0, 0] # pi/4 ~ 3pi/4
++  anchor_area_threshold: -1 # very slow if enable when using FHD map (1600x1200x40).
++  remove_points_after_sample: true
++  groundtruth_points_drop_percentage: 0.0
++  groundtruth_drop_max_keep_points: 15
++  database_sampler {
++    database_info_path: "/root/clocs_big/kitti_dbinfos_train.pkl"
++    sample_groups {
++      name_to_max_num {
++        key: "Cyclist"
++        value: 6
++      }
++    }
++    database_prep_steps {
++      filter_by_min_num_points {
++        min_num_point_pairs {
++          key: "Cyclist"
++          value: 10
++        }
++      }
++    }
++    database_prep_steps {
++      filter_by_difficulty {
++        removed_difficulties: [-1]
++      }
++    }
++    global_random_rotation_range_per_object: [0, 0]
++    rate: 1.0
++  }
++
++  remove_unknown_examples: false
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_train.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
++
++train_config: {
++  optimizer: {
++    adam_optimizer: {
++      learning_rate: {
++        one_cycle: {
++          lr_max: 3e-3
++          moms: [0.95, 0.85]
++          div_factor: 10.0
++          pct_start: 0.4
++        }
++      }
++      weight_decay: 0.001
++    }
++    fixed_weight_decay: true
++    use_moving_average: false
++  }
++  steps: 111360 # 928 * 80
++  steps_per_eval: 3712 # 1238 * 5
++  save_checkpoints_secs : 1800 # half hour
++  save_summary_steps : 10
++  enable_mixed_precision: false # for fp16 training, don't use this.
++  loss_scale_factor : 512.0
++  clear_metrics_every_epoch: true
++  detection_2d_path: "/root/clocs_big/d2_detection_data"
++}
++
++eval_input_reader: {
++  batch_size: 2
++  max_num_epochs : 160
++  prefetch_size : 25
++  max_number_of_voxels: 40000
++  shuffle_points: false
++  num_workers: 1
++  anchor_area_threshold: -1
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_val.pkl"
++  # kitti_info_path: "/media/yy/960evo/datasets/kitti/kitti_infos_test.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/configs/clocs_ped.config CLOCs/second/configs/clocs_ped.config
+--- /tmp/clocs_upstream/second/configs/clocs_ped.config	1969-12-31 19:00:00
++++ CLOCs/second/configs/clocs_ped.config	2026-12-07 14:34:02
+@@ -0,0 +1,192 @@
++model: {
++  second: {
++    voxel_generator {
++      point_cloud_range : [0, -40, -3, 70.4, 40, 1]
++      #point_cloud_range : [0, -32.0, -3, 52.8, 32.0, 1]
++      voxel_size : [0.05, 0.05, 0.1]
++      max_number_of_points_per_voxel : 5
++    }
++
++    voxel_feature_extractor: {
++      module_class_name: "VoxelFeatureExtractorV3"
++      num_filters: [16]
++      with_distance: false
++      num_input_features: 4
++    }
++    middle_feature_extractor: {
++      module_class_name: "SpMiddleFHD"
++      # num_filters_down1: [] # protobuf don't support empty list.
++      # num_filters_down2: []
++      downsample_factor: 8
++      num_input_features: 4
++    }
++    rpn: {
++      module_class_name: "RPNV2"
++      layer_nums: [5, 5]
++      layer_strides: [1, 2]
++      num_filters: [128, 256]
++      upsample_strides: [1, 2]
++      num_upsample_filters: [256, 256]
++      use_groupnorm: false
++      num_groups: 32
++      num_input_features: 128
++    }
++    loss: {
++      classification_loss: {
++        weighted_sigmoid_focal: {
++          alpha: 0.25
++          gamma: 2.0
++          anchorwise_output: true
++        }
++      }
++      localization_loss: {
++        weighted_smooth_l1: {
++          sigma: 3.0
++          code_weight: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
++        }
++      }
++      classification_weight: 1.0
++      localization_weight: 2.0
++    }
++    # Outputs
++    use_sigmoid_score: true
++    encode_background_as_zeros: true
++    encode_rad_error_by_sin: true
++
++    use_direction_classifier: true # this can help for orientation benchmark
++    direction_loss_weight: 0.2 # enough.
++    use_aux_classifier: false
++    # Loss
++    pos_class_weight: 1.0
++    neg_class_weight: 1.0
++
++    loss_norm_type: NormByNumPositives
++    # Postprocess
++    post_center_limit_range: [0, -40, -3.0, 70.4, 40, 0.0]
++    use_rotate_nms: true
++    use_multi_class_nms: false
++    nms_pre_max_size: 1000
++    nms_post_max_size: 100
++    nms_score_threshold: 0.3 # 0.4 in submit, but 0.3 can get better hard performance
++    nms_iou_threshold: 0.1  # for car class, this is 0.01
++
++    use_bev: false
++    num_point_features: 4
++    without_reflectivity: false
++    box_coder: {
++      ground_box3d_coder: {
++        linear_dim: false
++        encode_angle_vector: false
++      }
++    }
++    target_assigner: {
++      anchor_generators: {
++        anchor_generator_range: {
++          sizes: [0.6, 0.8, 1.73] # wlh
++          anchor_ranges: [0, -40.0, -1.78, 70.4, 40.0, -1.78] # carefully set z center
++          #anchor_ranges: [0, -32.0, -1.45, 52.8, 32.0, -1.45] # carefully set z center
++          rotations: [0, 1.57] # DON'T modify this unless you are very familiar with my code.
++          matched_threshold : 0.35
++          unmatched_threshold : 0.2
++          class_name: "Pedestrian"
++        }
++      }
++      sample_positive_fraction : -1
++      sample_size : 512
++      region_similarity_calculator: {
++        nearest_iou_similarity: {
++        }
++      }
++    }
++  }
++}
++
++
++train_input_reader: {
++  max_num_epochs : 160
++  batch_size: 2 # sparse conv use 7633MB GPU memory when batch_size=3
++  prefetch_size : 25
++  max_number_of_voxels: 23000 # to support batchsize=2 in 1080Ti
++  shuffle_points: true
++  num_workers: 1
++  groundtruth_localization_noise_std: [1.0, 1.0, 0.5]
++  # groundtruth_rotation_uniform_noise: [-0.3141592654, 0.3141592654]
++  groundtruth_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_scaling_uniform_noise: [0.95, 1.05]
++  global_random_rotation_range_per_object: [0, 0] # pi/4 ~ 3pi/4
++  anchor_area_threshold: -1 # very slow if enable when using FHD map (1600x1200x40).
++  remove_points_after_sample: true
++  groundtruth_points_drop_percentage: 0.0
++  groundtruth_drop_max_keep_points: 15
++  database_sampler {
++    database_info_path: "/root/clocs_big/kitti_dbinfos_train.pkl"
++    sample_groups {
++      name_to_max_num {
++        key: "Pedestrian"
++        value: 6
++      }
++    }
++    database_prep_steps {
++      filter_by_min_num_points {
++        min_num_point_pairs {
++          key: "Pedestrian"
++          value: 10
++        }
++      }
++    }
++    database_prep_steps {
++      filter_by_difficulty {
++        removed_difficulties: [-1]
++      }
++    }
++    global_random_rotation_range_per_object: [0, 0]
++    rate: 1.0
++  }
++
++  remove_unknown_examples: false
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_train.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
++
++train_config: {
++  optimizer: {
++    adam_optimizer: {
++      learning_rate: {
++        one_cycle: {
++          lr_max: 3e-3
++          moms: [0.95, 0.85]
++          div_factor: 10.0
++          pct_start: 0.4
++        }
++      }
++      weight_decay: 0.01
++    }
++    fixed_weight_decay: true
++    use_moving_average: false
++  }
++  steps: 111360 # 928 * 80
++  steps_per_eval: 7424 # 3712 # 1238 * 5
++  save_checkpoints_secs : 1800 # half hour
++  save_summary_steps : 10
++  enable_mixed_precision: false # for fp16 training, don't use this.
++  loss_scale_factor : 512.0
++  clear_metrics_every_epoch: true
++  #detection_2d_path: "../d2_detection_ped_cyc"
++  detection_2d_path: "/root/clocs_big/d2_detection_data"
++}
++
++eval_input_reader: {
++  batch_size: 1
++  max_num_epochs : 160
++  prefetch_size : 25
++  max_number_of_voxels: 40000
++  shuffle_points: false
++  num_workers: 1
++  anchor_area_threshold: -1
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_val.pkl"
++  # kitti_info_path: "/media/yy/960evo/datasets/kitti/kitti_infos_test.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/configs/fuse_cyc.config CLOCs/second/configs/fuse_cyc.config
+--- /tmp/clocs_upstream/second/configs/fuse_cyc.config	1969-12-31 19:00:00
++++ CLOCs/second/configs/fuse_cyc.config	2026-12-07 20:33:39
+@@ -0,0 +1,191 @@
++model: {
++  second: {
++    voxel_generator {
++      point_cloud_range : [0, -40, -3, 70.4, 40, 1]
++      #point_cloud_range : [0, -32.0, -3, 52.8, 32.0, 1]
++      voxel_size : [0.05, 0.05, 0.1]
++      max_number_of_points_per_voxel : 5
++    }
++
++    voxel_feature_extractor: {
++      module_class_name: "VoxelFeatureExtractorV3"
++      num_filters: [16]
++      with_distance: false
++      num_input_features: 4
++    }
++    middle_feature_extractor: {
++      module_class_name: "SpMiddleFHD"
++      # num_filters_down1: [] # protobuf don't support empty list.
++      # num_filters_down2: []
++      downsample_factor: 8
++      num_input_features: 4
++    }
++    rpn: {
++      module_class_name: "RPNV2"
++      layer_nums: [5, 5]
++      layer_strides: [1, 2]
++      num_filters: [128, 256]
++      upsample_strides: [1, 2]
++      num_upsample_filters: [256, 256]
++      use_groupnorm: false
++      num_groups: 32
++      num_input_features: 128
++    }
++    loss: {
++      classification_loss: {
++        weighted_sigmoid_focal: {
++          alpha: 0.25
++          gamma: 2.0
++          anchorwise_output: true
++        }
++      }
++      localization_loss: {
++        weighted_smooth_l1: {
++          sigma: 3.0
++          code_weight: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
++        }
++      }
++      classification_weight: 1.0
++      localization_weight: 2.0
++    }
++    # Outputs
++    use_sigmoid_score: true
++    encode_background_as_zeros: true
++    encode_rad_error_by_sin: true
++
++    use_direction_classifier: true # this can help for orientation benchmark
++    direction_loss_weight: 0.2 # enough.
++    use_aux_classifier: false
++    # Loss
++    pos_class_weight: 1.0
++    neg_class_weight: 1.0
++
++    loss_norm_type: NormByNumPositives
++    # Postprocess
++    post_center_limit_range: [0, -40, -3.0, 70.4, 40, 0.0]
++    use_rotate_nms: true
++    use_multi_class_nms: false
++    nms_pre_max_size: 1000
++    nms_post_max_size: 100
++    nms_score_threshold: 0.3 # 0.4 in submit, but 0.3 can get better hard performance
++    nms_iou_threshold: 0.1
++
++    use_bev: false
++    num_point_features: 4
++    without_reflectivity: false
++    box_coder: {
++      ground_box3d_coder: {
++        linear_dim: false
++        encode_angle_vector: false
++      }
++    }
++    target_assigner: {
++      anchor_generators: {
++        anchor_generator_range: {
++          sizes: [0.6, 1.76, 1.73] # wlh
++          anchor_ranges: [0, -40.0, -1.45, 70.4, 40.0, -1.45] # carefully set z center
++          #anchor_ranges: [0, -32.0, -1.45, 52.8, 32.0, -1.45] # carefully set z center
++          rotations: [0, 1.57] # DON'T modify this unless you are very familiar with my code.
++          matched_threshold : 0.35
++          unmatched_threshold : 0.2
++          class_name: "Cyclist"
++        }
++      }
++      sample_positive_fraction : -1
++      sample_size : 512
++      region_similarity_calculator: {
++        nearest_iou_similarity: {
++        }
++      }
++    }
++  }
++}
++
++
++train_input_reader: {
++  max_num_epochs : 160
++  batch_size: 1 # sparse conv use 7633MB GPU memory when batch_size=3
++  prefetch_size : 25
++  max_number_of_voxels: 23000 # to support batchsize=2 in 1080Ti
++  shuffle_points: true
++  num_workers: 1
++  groundtruth_localization_noise_std: [1.0, 1.0, 0.5]
++  # groundtruth_rotation_uniform_noise: [-0.3141592654, 0.3141592654]
++  groundtruth_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_scaling_uniform_noise: [0.95, 1.05]
++  global_random_rotation_range_per_object: [0, 0] # pi/4 ~ 3pi/4
++  anchor_area_threshold: -1 # very slow if enable when using FHD map (1600x1200x40).
++  remove_points_after_sample: true
++  groundtruth_points_drop_percentage: 0.0
++  groundtruth_drop_max_keep_points: 15
++  database_sampler {
++    database_info_path: "/root/clocs_big/kitti_dbinfos_train.pkl"
++    sample_groups {
++      name_to_max_num {
++        key: "Cyclist"
++        value: 6
++      }
++    }
++    database_prep_steps {
++      filter_by_min_num_points {
++        min_num_point_pairs {
++          key: "Cyclist"
++          value: 10
++        }
++      }
++    }
++    database_prep_steps {
++      filter_by_difficulty {
++        removed_difficulties: [-1]
++      }
++    }
++    global_random_rotation_range_per_object: [0, 0]
++    rate: 1.0
++  }
++
++  remove_unknown_examples: false
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_train.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
++
++train_config: {
++  optimizer: {
++    adam_optimizer: {
++      learning_rate: {
++        one_cycle: {
++          lr_max: 3e-3
++          moms: [0.95, 0.85]
++          div_factor: 10.0
++          pct_start: 0.4
++        }
++      }
++      weight_decay: 0.001
++    }
++    fixed_weight_decay: true
++    use_moving_average: false
++  }
++  steps: 9000
++  steps_per_eval: 3000
++  save_checkpoints_secs : 1800 # half hour
++  save_summary_steps : 10
++  enable_mixed_precision: false # for fp16 training, don't use this.
++  loss_scale_factor : 512.0
++  clear_metrics_every_epoch: true
++  detection_2d_path: "/root/clocs_big/d2_detection_data"
++}
++
++eval_input_reader: {
++  batch_size: 1
++  max_num_epochs : 160
++  prefetch_size : 25
++  max_number_of_voxels: 40000
++  shuffle_points: false
++  num_workers: 1
++  anchor_area_threshold: -1
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_val.pkl"
++  # kitti_info_path: "/media/yy/960evo/datasets/kitti/kitti_infos_test.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/configs/fuse_ped.config CLOCs/second/configs/fuse_ped.config
+--- /tmp/clocs_upstream/second/configs/fuse_ped.config	1969-12-31 19:00:00
++++ CLOCs/second/configs/fuse_ped.config	2026-12-07 20:07:29
+@@ -0,0 +1,192 @@
++model: {
++  second: {
++    voxel_generator {
++      point_cloud_range : [0, -40, -3, 70.4, 40, 1]
++      #point_cloud_range : [0, -32.0, -3, 52.8, 32.0, 1]
++      voxel_size : [0.05, 0.05, 0.1]
++      max_number_of_points_per_voxel : 5
++    }
++
++    voxel_feature_extractor: {
++      module_class_name: "VoxelFeatureExtractorV3"
++      num_filters: [16]
++      with_distance: false
++      num_input_features: 4
++    }
++    middle_feature_extractor: {
++      module_class_name: "SpMiddleFHD"
++      # num_filters_down1: [] # protobuf don't support empty list.
++      # num_filters_down2: []
++      downsample_factor: 8
++      num_input_features: 4
++    }
++    rpn: {
++      module_class_name: "RPNV2"
++      layer_nums: [5, 5]
++      layer_strides: [1, 2]
++      num_filters: [128, 256]
++      upsample_strides: [1, 2]
++      num_upsample_filters: [256, 256]
++      use_groupnorm: false
++      num_groups: 32
++      num_input_features: 128
++    }
++    loss: {
++      classification_loss: {
++        weighted_sigmoid_focal: {
++          alpha: 0.25
++          gamma: 2.0
++          anchorwise_output: true
++        }
++      }
++      localization_loss: {
++        weighted_smooth_l1: {
++          sigma: 3.0
++          code_weight: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
++        }
++      }
++      classification_weight: 1.0
++      localization_weight: 2.0
++    }
++    # Outputs
++    use_sigmoid_score: true
++    encode_background_as_zeros: true
++    encode_rad_error_by_sin: true
++
++    use_direction_classifier: true # this can help for orientation benchmark
++    direction_loss_weight: 0.2 # enough.
++    use_aux_classifier: false
++    # Loss
++    pos_class_weight: 1.0
++    neg_class_weight: 1.0
++
++    loss_norm_type: NormByNumPositives
++    # Postprocess
++    post_center_limit_range: [0, -40, -3.0, 70.4, 40, 0.0]
++    use_rotate_nms: true
++    use_multi_class_nms: false
++    nms_pre_max_size: 1000
++    nms_post_max_size: 100
++    nms_score_threshold: 0.3 # 0.4 in submit, but 0.3 can get better hard performance
++    nms_iou_threshold: 0.1  # for car class, this is 0.01
++
++    use_bev: false
++    num_point_features: 4
++    without_reflectivity: false
++    box_coder: {
++      ground_box3d_coder: {
++        linear_dim: false
++        encode_angle_vector: false
++      }
++    }
++    target_assigner: {
++      anchor_generators: {
++        anchor_generator_range: {
++          sizes: [0.6, 0.8, 1.73] # wlh
++          anchor_ranges: [0, -40.0, -1.78, 70.4, 40.0, -1.78] # carefully set z center
++          #anchor_ranges: [0, -32.0, -1.45, 52.8, 32.0, -1.45] # carefully set z center
++          rotations: [0, 1.57] # DON'T modify this unless you are very familiar with my code.
++          matched_threshold : 0.35
++          unmatched_threshold : 0.2
++          class_name: "Pedestrian"
++        }
++      }
++      sample_positive_fraction : -1
++      sample_size : 512
++      region_similarity_calculator: {
++        nearest_iou_similarity: {
++        }
++      }
++    }
++  }
++}
++
++
++train_input_reader: {
++  max_num_epochs : 160
++  batch_size: 1 # sparse conv use 7633MB GPU memory when batch_size=3
++  prefetch_size : 25
++  max_number_of_voxels: 23000 # to support batchsize=2 in 1080Ti
++  shuffle_points: true
++  num_workers: 1
++  groundtruth_localization_noise_std: [1.0, 1.0, 0.5]
++  # groundtruth_rotation_uniform_noise: [-0.3141592654, 0.3141592654]
++  groundtruth_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_rotation_uniform_noise: [-0.78539816, 0.78539816]
++  global_scaling_uniform_noise: [0.95, 1.05]
++  global_random_rotation_range_per_object: [0, 0] # pi/4 ~ 3pi/4
++  anchor_area_threshold: -1 # very slow if enable when using FHD map (1600x1200x40).
++  remove_points_after_sample: true
++  groundtruth_points_drop_percentage: 0.0
++  groundtruth_drop_max_keep_points: 15
++  database_sampler {
++    database_info_path: "/root/clocs_big/kitti_dbinfos_train.pkl"
++    sample_groups {
++      name_to_max_num {
++        key: "Pedestrian"
++        value: 6
++      }
++    }
++    database_prep_steps {
++      filter_by_min_num_points {
++        min_num_point_pairs {
++          key: "Pedestrian"
++          value: 10
++        }
++      }
++    }
++    database_prep_steps {
++      filter_by_difficulty {
++        removed_difficulties: [-1]
++      }
++    }
++    global_random_rotation_range_per_object: [0, 0]
++    rate: 1.0
++  }
++
++  remove_unknown_examples: false
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_train.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
++
++train_config: {
++  optimizer: {
++    adam_optimizer: {
++      learning_rate: {
++        one_cycle: {
++          lr_max: 3e-3
++          moms: [0.95, 0.85]
++          div_factor: 10.0
++          pct_start: 0.4
++        }
++      }
++      weight_decay: 0.01
++    }
++    fixed_weight_decay: true
++    use_moving_average: false
++  }
++  steps: 9000
++  steps_per_eval: 3000
++  save_checkpoints_secs : 1800 # half hour
++  save_summary_steps : 10
++  enable_mixed_precision: false # for fp16 training, don't use this.
++  loss_scale_factor : 512.0
++  clear_metrics_every_epoch: true
++  #detection_2d_path: "../d2_detection_ped_cyc"
++  detection_2d_path: "/root/clocs_big/d2_detection_data"
++}
++
++eval_input_reader: {
++  batch_size: 1
++  max_num_epochs : 160
++  prefetch_size : 25
++  max_number_of_voxels: 40000
++  shuffle_points: false
++  num_workers: 1
++  anchor_area_threshold: -1
++  remove_environment: false
++  kitti_info_path: "/root/clocs_big/kitti_infos_val.pkl"
++  # kitti_info_path: "/media/yy/960evo/datasets/kitti/kitti_infos_test.pkl"
++  kitti_root_path: "/root/clocs_big"
++}
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/core/geometry.py CLOCs/second/core/geometry.py
+--- /tmp/clocs_upstream/second/core/geometry.py	2026-12-08 17:05:01
++++ CLOCs/second/core/geometry.py	2026-12-06 19:36:57
+@@ -143,7 +143,7 @@
+     return ret
+ 
+ 
+-@numba.jit
++#@numba.jit  # disabled: unstable object-mode fallback
+ def points_in_convex_polygon_jit(points, polygon, clockwise=True):
+     """check points is in 2d convex polygons. True when point in polygon
+     Args:
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/data/preprocess.py CLOCs/second/data/preprocess.py
+--- /tmp/clocs_upstream/second/data/preprocess.py	2026-12-08 17:05:01
++++ CLOCs/second/data/preprocess.py	2026-12-07 14:39:41
+@@ -49,8 +49,14 @@
+                     constant_values=i)
+                 coors.append(coor_pad)
+             ret[key] = np.concatenate(coors, axis=0)
++        elif key == 'd3_gt_boxes' and len(elems) > 1:
++            ret[key] = elems[0][None]  # variable-length per sample; only used by the (batch-size-1) fusion loop
+         else:
++            try:
+                 ret[key] = np.stack(elems, axis=0)
++            except ValueError:
++                print('merge_second_batch: variable-shape key', key, [getattr(e, 'shape', None) for e in elems], flush=True)
++                ret[key] = elems[0][None]
+     return ret
+ 
+ 
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/pytorch/models/fusion.py CLOCs/second/pytorch/models/fusion.py
+--- /tmp/clocs_upstream/second/pytorch/models/fusion.py	2026-12-08 17:05:01
++++ CLOCs/second/pytorch/models/fusion.py	2026-12-06 20:14:50
+@@ -33,19 +33,19 @@
+             nn.Conv2d(36,1,1),
+         )
+         self.maxpool = Sequential(
+-            nn.MaxPool2d([200,1],1),
++            nn.MaxPool2d([300,1],1),
+         )
+ 
+ 
+     def forward(self,input_1,tensor_index):
+         flag = -1
+         if tensor_index[0,0] == -1:
+-            out_1 = torch.zeros(1,200,70400,dtype = input_1.dtype,device = input_1.device)
++            out_1 = torch.zeros(1,300,70400,dtype = input_1.dtype,device = input_1.device)
+             out_1[:,:,:] = -9999999
+             flag = 0
+         else:
+             x = self.fuse_2d_3d(input_1)
+-            out_1 = torch.zeros(1,200,70400,dtype = input_1.dtype,device = input_1.device)
++            out_1 = torch.zeros(1,300,70400,dtype = input_1.dtype,device = input_1.device)
+             out_1[:,:,:] = -9999999
+             out_1[:,tensor_index[:,0],tensor_index[:,1]] = x[0,:,0,:]
+             flag = 1
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/pytorch/models/voxelnet.py CLOCs/second/pytorch/models/voxelnet.py
+--- /tmp/clocs_upstream/second/pytorch/models/voxelnet.py	2026-12-08 17:05:01
++++ CLOCs/second/pytorch/models/voxelnet.py	2026-12-07 14:34:02
+@@ -390,7 +390,7 @@
+                 lines = f.readlines()
+             content = [line.strip().split(' ') for line in lines]
+             predicted_class = np.array([x[0] for x in content],dtype='object')
+-            predicted_class_index = np.where(predicted_class=='Car')
++            predicted_class_index = np.where(predicted_class==__import__('os').environ.get('CLOCS_CLASS','Car'))
+             detection_result = np.array([[float(info) for info in x[4:8]] for x in content]).reshape(-1, 4)
+             score = np.array([float(x[15]) for x in content])  # 1000 is the score scale!!!
+             f_detection_result=np.append(detection_result,score.reshape(-1,1),1)
+@@ -484,6 +484,27 @@
+             maxxy[:,0] = torch.clamp(maxxy[:,0],min = 0,max = img_width)
+             maxxy[:,1] = torch.clamp(maxxy[:,1],min = 0,max = img_height)
+             box_2d_preds = torch.cat([minxy, maxxy], dim=1)
++            box_2d_pair = box_2d_preds
++            import os as _os
++            import cv2 as _cv2
++            _rot = float(_os.environ.get("CLOCS_PERT_ROT_DEG", "0"))
++            _tr = float(_os.environ.get("CLOCS_PERT_TRANS_M", "0"))
++            if _rot or _tr:
++                _rng = np.random.RandomState(int(_os.environ.get("CLOCS_PERT_SEED", "0")))
++                _ax = _rng.normal(size=3); _ax /= np.linalg.norm(_ax)
++                _dr = torch.tensor(_cv2.Rodrigues(_ax * np.deg2rad(_rot))[0], dtype=Trv2c.dtype, device=Trv2c.device)
++                _T = Trv2c.clone()
++                _T[:3, :3] = _dr @ _T[:3, :3]
++                if _tr:
++                    _tv = np.random.RandomState(int(_os.environ.get("CLOCS_PERT_SEED", "0"))).normal(size=3)
++                    _T[:3, 3] += torch.tensor(_tv / np.linalg.norm(_tv) * _tr, dtype=_T.dtype, device=_T.device)
++                _cam = box_torch_ops.box_lidar_to_camera(final_box_preds, rect, _T)
++                _corn = box_torch_ops.center_to_corner_box3d(_cam[:, :3], _cam[:, 3:6], _cam[:, 6], camera_box_origin, axis=1)
++                _img = box_torch_ops.project_to_image(_corn, P2)
++                _mn = torch.min(_img, dim=1)[0]; _mx = torch.max(_img, dim=1)[0]
++                _mn[:, 0] = torch.clamp(_mn[:, 0], min=0, max=img_width); _mn[:, 1] = torch.clamp(_mn[:, 1], min=0, max=img_height)
++                _mx[:, 0] = torch.clamp(_mx[:, 0], min=0, max=img_width); _mx[:, 1] = torch.clamp(_mx[:, 1], min=0, max=img_height)
++                box_2d_pair = torch.cat([_mn, _mx], dim=1)
+             # predictions
+             predictions_dict = {
+                 "bbox": box_2d_preds,
+@@ -496,17 +517,16 @@
+             predictions_dicts.append(predictions_dict)
+             dis_to_lidar = torch.norm(box_preds[:,:2],p=2,dim=1,keepdim=True)/82.0
+             box_2d_detector = np.zeros((200, 4))
+-            box_2d_detector[0:top_predictions.shape[0],:]=top_predictions[:,:4]
+             box_2d_detector = top_predictions[:,:4]
+             box_2d_scores = top_predictions[:,4].reshape(-1,1)
+             time_iou_build_start=time.time()
+-            overlaps1 = np.zeros((900000,4),dtype=box_2d_preds.detach().cpu().numpy().dtype)
+-            tensor_index1 = np.zeros((900000,2),dtype=box_2d_preds.detach().cpu().numpy().dtype)
++            overlaps1 = np.zeros((3000000,4),dtype=box_2d_preds.detach().cpu().numpy().dtype)
++            tensor_index1 = np.zeros((3000000,2),dtype=box_2d_preds.detach().cpu().numpy().dtype)
+             overlaps1[:,:] = -1
+             tensor_index1[:,:] = -1
+             #final_scores[final_scores<0.1] = 0
+             #box_2d_preds[(final_scores<0.1).reshape(-1),:] = 0 
+-            iou_test,tensor_index, max_num = se.build_stage2_training(box_2d_preds.detach().cpu().numpy(),
++            iou_test,tensor_index, max_num = se.build_stage2_training(box_2d_pair.detach().cpu().numpy(),
+                                                 box_2d_detector,
+                                                 -1,
+                                                 final_scores.detach().cpu().numpy(),
+@@ -518,7 +538,7 @@
+             iou_test_tensor = torch.FloatTensor(iou_test)  #iou_test_tensor shape: [160000,4]
+             tensor_index_tensor = torch.LongTensor(tensor_index)
+             iou_test_tensor = iou_test_tensor.permute(1,0)
+-            iou_test_tensor = iou_test_tensor.reshape(1,4,1,900000)
++            iou_test_tensor = iou_test_tensor.reshape(1,4,1,3000000)
+             tensor_index_tensor = tensor_index_tensor.reshape(-1,2)
+             if max_num == 0:
+                 non_empty_iou_test_tensor = torch.zeros(1,4,1,2)
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/pytorch/train.py CLOCs/second/pytorch/train.py
+--- /tmp/clocs_upstream/second/pytorch/train.py	2026-12-08 17:05:01
++++ CLOCs/second/pytorch/train.py	2026-12-07 18:10:33
+@@ -130,7 +130,7 @@
+     target_assigner = target_assigner_builder.build(target_assigner_cfg,
+                                                     bv_range, box_coder)
+     class_names = target_assigner.classes
+-    net = build_inference_net('./configs/car.fhd.config','../model_dir')
++    net = build_inference_net(os.environ.get('SECOND_CFG','./configs/car.fhd.config'),os.environ.get('SECOND_DIR','../model_dir'))
+     fusion_layer = fusion.fusion()
+     fusion_layer.cuda()
+     optimizer_cfg = train_cfg.optimizer
+@@ -255,11 +255,11 @@
+                     iou_bev = d3_box_overlap(d3_gt_boxes_camera.detach().cpu().numpy(), pred_3d_box.squeeze().detach().cpu().numpy(), criterion=-1)
+                     iou_bev_max = np.amax(iou_bev,axis=0)
+                     #print(np.max(iou_bev_max))
+-                    target_for_fusion = ((iou_bev_max >= 0.7)*1).reshape(1,-1,1)
++                    target_for_fusion = ((iou_bev_max >= float(os.environ.get('CLOCS_POS_IOU','0.7')))*1).reshape(1,-1,1)
+ 
+-                    positive_index = ((iou_bev_max >= 0.7)*1).reshape(1,-1)
++                    positive_index = ((iou_bev_max >= float(os.environ.get('CLOCS_POS_IOU','0.7')))*1).reshape(1,-1)
+                     positives = torch.from_numpy(positive_index).type(torch.float32).cuda()
+-                    negative_index = ((iou_bev_max <= 0.5)*1).reshape(1,-1)
++                    negative_index = ((iou_bev_max <= float(os.environ.get('CLOCS_NEG_IOU','0.5')))*1).reshape(1,-1)
+                     negatives = torch.from_numpy(negative_index).type(torch.float32).cuda()
+ 
+                 cls_preds,flag = fusion_layer(fusion_input.cuda(),tensor_index.cuda())
+@@ -463,7 +463,8 @@
+     t_end = time.time()
+     t_fusion = t_end - t_start
+     fusion_cls_preds_reshape = fusion_cls_preds.reshape(1,200,176,2)
+-    all_3d_output.update({'cls_preds':fusion_cls_preds_reshape})   ###########################################!!!!!!!!!!!!!
++    if os.environ.get('CLOCS_NO_FUSION') != '1':
++        all_3d_output.update({'cls_preds':fusion_cls_preds_reshape})
+     predictions_dicts = predict_v2(net,example, all_3d_output)
+     test_mode=False
+     if test_mode==False:
+@@ -483,10 +484,10 @@
+             #iou_bev = bev_box_overlap(d3_gt_boxes_camera_bev.detach().cpu().numpy(), pred_bev_box.detach().cpu().numpy(), criterion=-1)
+             iou_bev = d3_box_overlap(d3_gt_boxes_camera.detach().cpu().numpy(), pred_3d_box.squeeze().detach().cpu().numpy(), criterion=-1)
+             iou_bev_max = np.amax(iou_bev,axis=0)
+-            target_for_fusion = ((iou_bev_max >= 0.7)*1).reshape(1,-1,1)
+-            positive_index = ((iou_bev_max >= 0.7)*1).reshape(1,-1)
++            target_for_fusion = ((iou_bev_max >= float(os.environ.get('CLOCS_POS_IOU','0.7')))*1).reshape(1,-1,1)
++            positive_index = ((iou_bev_max >= float(os.environ.get('CLOCS_POS_IOU','0.7')))*1).reshape(1,-1)
+             positives = torch.from_numpy(positive_index).type(torch.float32).cuda()
+-            negative_index = ((iou_bev_max <= 0.5)*1).reshape(1,-1)
++            negative_index = ((iou_bev_max <= float(os.environ.get('CLOCS_NEG_IOU','0.5')))*1).reshape(1,-1)
+             negatives = torch.from_numpy(negative_index).type(torch.float32).cuda()
+ 
+         cls_preds = fusion_cls_preds
+@@ -605,7 +606,7 @@
+                                                     bv_range, box_coder)
+     class_names = target_assigner.classes
+     # this one is used for training car detector
+-    net = build_inference_net('./configs/car.fhd.config','../model_dir')
++    net = build_inference_net(os.environ.get('SECOND_CFG','./configs/car.fhd.config'),os.environ.get('SECOND_DIR','../model_dir'))
+     fusion_layer = fusion.fusion()
+     fusion_layer.cuda()
+     net.cuda()
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/pytorch/train_second.py CLOCs/second/pytorch/train_second.py
+--- /tmp/clocs_upstream/second/pytorch/train_second.py	1969-12-31 19:00:00
++++ CLOCs/second/pytorch/train_second.py	2026-12-07 14:34:01
+@@ -0,0 +1,68 @@
++"""Plain SECOND detector training (single class) using CLOCs' own builders and VoxelNet's training branch
++(forward() returns the standard loss dict when net.training is True). The CLOCs repo only ships the fusion
++training loop; this is the minimal SECOND counterpart, adapted from second/pytorch/train.py's `train`.
++Usage (from /root/CLOCs/second, PYTHONPATH=/root/CLOCs):
++    python pytorch/train_second.py CONFIG MODEL_DIR TOTAL_STEPS"""
++import pathlib, sys, time
++import numpy as np
++import torch
++from google.protobuf import text_format
++
++import torchplus
++from second.builder import target_assigner_builder, voxel_builder
++from second.data.preprocess import merge_second_batch
++from second.protos import pipeline_pb2
++from second.pytorch.builder import (box_coder_builder, input_reader_builder, lr_scheduler_builder,
++                                    optimizer_builder, second_builder)
++from second.pytorch.train import example_convert_to_torch
++
++config_path, model_dir, total_steps = sys.argv[1], pathlib.Path(sys.argv[2]), int(sys.argv[3])
++torch.manual_seed(3); np.random.seed(3)
++config = pipeline_pb2.TrainEvalPipelineConfig()
++text_format.Merge(open(config_path).read(), config)
++input_cfg, model_cfg, train_cfg = config.train_input_reader, config.model.second, config.train_config
++voxel_generator = voxel_builder.build(model_cfg.voxel_generator)
++bv_range = voxel_generator.point_cloud_range[[0, 1, 3, 4]]
++box_coder = box_coder_builder.build(model_cfg.box_coder)
++target_assigner = target_assigner_builder.build(model_cfg.target_assigner, bv_range, box_coder)
++net = second_builder.build(model_cfg, voxel_generator, target_assigner)
++net.cuda()
++model_dir.mkdir(parents=True, exist_ok=True)
++optimizer = optimizer_builder.build(train_cfg.optimizer, net, mixed=False, loss_scale=train_cfg.loss_scale_factor)
++torchplus.train.try_restore_latest_checkpoints(model_dir, [net, optimizer])
++lr_scheduler = lr_scheduler_builder.build(train_cfg.optimizer, optimizer, total_steps)
++dataset = input_reader_builder.build(input_cfg, model_cfg, training=True,
++                                     voxel_generator=voxel_generator, target_assigner=target_assigner)
++def _seed(worker_id):
++    np.random.seed(int(time.time()) % 2**31 + worker_id)
++loader = torch.utils.data.DataLoader(dataset, batch_size=input_cfg.batch_size, shuffle=True,
++                                     num_workers=input_cfg.num_workers, pin_memory=False,
++                                     collate_fn=merge_second_batch, worker_init_fn=_seed)
++log = open(model_dir / "train_second.log", "a")
++net.train()
++it = iter(loader)
++t0 = time.time(); last_save = t0; loss_sum = 0.0; n = 0
++step = int(net.get_global_step())
++while step < total_steps:
++    try:
++        example = next(it)
++    except StopIteration:
++        net.clear_metrics(); it = iter(loader); example = next(it)
++    lr_scheduler.step(step)
++    ex = example_convert_to_torch(example, torch.float32)
++    ret = net(ex, None)
++    loss = ret["loss"].mean()
++    loss.backward()
++    torch.nn.utils.clip_grad_norm_(net.parameters(), 10.0)
++    optimizer.step(); optimizer.zero_grad()
++    net.update_global_step()
++    step = int(net.get_global_step())
++    loss_sum += float(loss); n += 1
++    if step % 100 == 0:
++        msg = f"step {step}/{total_steps} loss {loss_sum / n:.4f} lr {float(optimizer.lr):.6f} {(time.time() - t0) / n:.3f}s/it"
++        print(msg, flush=True); print(msg, file=log, flush=True)
++        loss_sum = 0.0; n = 0; t0 = time.time()
++    if time.time() - last_save > 1200:
++        torchplus.train.save_models(model_dir, [net, optimizer], step, max_to_keep=2); last_save = time.time()
++torchplus.train.save_models(model_dir, [net, optimizer], step, max_to_keep=2)
++print("SECOND_TRAIN_DONE", flush=True); print("SECOND_TRAIN_DONE", file=log, flush=True)
+diff -ruN -w -B --strip-trailing-cr --exclude=__pycache__ --exclude=*.pyc --exclude=*.so --exclude=ImageSets /tmp/clocs_upstream/second/utils/eval.py CLOCs/second/utils/eval.py
+--- /tmp/clocs_upstream/second/utils/eval.py	2026-12-08 17:05:01
++++ CLOCs/second/utils/eval.py	2026-12-06 19:15:13
+@@ -123,7 +123,7 @@
+ 
+ 
+ # pang added to build the tensor for the second stage of training
+-@numba.jit(nopython=True,parallel=True)
++@numba.jit(nopython=True)
+ def build_stage2_training(boxes, query_boxes, criterion, scores_3d, scores_2d, dis_to_lidar_3d,overlaps,tensor_index):
+     N = boxes.shape[0] #70400
+     K = query_boxes.shape[0] #30

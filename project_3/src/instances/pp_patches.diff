@@ -1,0 +1,250 @@
+diff --git a/detector/pcdet/config.py b/detector/pcdet/config.py
+index db42ad5..5aaceb3 100644
+--- a/detector/pcdet/config.py
++++ b/detector/pcdet/config.py
+@@ -54,7 +54,7 @@ def merge_new_config(config, new_config):
+             try:
+                 yaml_config = yaml.load(f, Loader=yaml.FullLoader)
+             except:
+-                yaml_config = yaml.load(f)
++                yaml_config = yaml.load(f, Loader=yaml.FullLoader)
+         config.update(EasyDict(yaml_config))
+ 
+     for key, val in new_config.items():
+@@ -73,7 +73,7 @@ def cfg_from_yaml_file(cfg_file, config):
+         try:
+             new_config = yaml.load(f, Loader=yaml.FullLoader)
+         except:
+-            new_config = yaml.load(f)
++            new_config = yaml.load(f, Loader=yaml.FullLoader)
+ 
+         merge_new_config(config=config, new_config=new_config)
+ 
+diff --git a/detector/pcdet/datasets/kitti/kitti_dataset.py b/detector/pcdet/datasets/kitti/kitti_dataset.py
+index 07a3ea8..5d64619 100644
+--- a/detector/pcdet/datasets/kitti/kitti_dataset.py
++++ b/detector/pcdet/datasets/kitti/kitti_dataset.py
+@@ -429,7 +429,7 @@ if __name__ == '__main__':
+         import yaml
+         from pathlib import Path
+         from easydict import EasyDict
+-        dataset_cfg = EasyDict(yaml.load(open(sys.argv[2])))
++        dataset_cfg = EasyDict(yaml.load(open(sys.argv[2]), Loader=yaml.FullLoader))
+         ROOT_DIR = (Path(__file__).resolve().parent / '../../../').resolve()
+         create_kitti_infos(
+             dataset_cfg=dataset_cfg,
+diff --git a/detector/pcdet/datasets/kitti/painted_kitti_dataset.py b/detector/pcdet/datasets/kitti/painted_kitti_dataset.py
+index 4350a5e..d114c7b 100755
+--- a/detector/pcdet/datasets/kitti/painted_kitti_dataset.py
++++ b/detector/pcdet/datasets/kitti/painted_kitti_dataset.py
+@@ -2,7 +2,7 @@ import copy
+ import pickle
+ import os
+ import numpy as np
+-from open3d import *
++# from open3d import *
+ from skimage import io
+ from ...ops.roiaware_pool3d import roiaware_pool3d_utils
+ from ...utils import box_utils, calibration_kitti, common_utils, object3d_kitti
+@@ -439,7 +439,7 @@ if __name__ == '__main__':
+         import yaml
+         from pathlib import Path
+         from easydict import EasyDict
+-        dataset_cfg = EasyDict(yaml.load(open(sys.argv[2])))
++        dataset_cfg = EasyDict(yaml.load(open(sys.argv[2]), Loader=yaml.FullLoader))
+         ROOT_DIR = (Path(__file__).resolve().parent / '../../../').resolve()
+         create_kitti_infos(
+             dataset_cfg=dataset_cfg,
+diff --git a/detector/pcdet/datasets/nuscenes/nuscenes_dataset.py b/detector/pcdet/datasets/nuscenes/nuscenes_dataset.py
+index 89fbbca..f4b5d4a 100644
+--- a/detector/pcdet/datasets/nuscenes/nuscenes_dataset.py
++++ b/detector/pcdet/datasets/nuscenes/nuscenes_dataset.py
+@@ -356,7 +356,7 @@ if __name__ == '__main__':
+     args = parser.parse_args()
+ 
+     if args.func == 'create_nuscenes_infos':
+-        dataset_cfg = EasyDict(yaml.load(open(args.cfg_file)))
++        dataset_cfg = EasyDict(yaml.load(open(args.cfg_file), Loader=yaml.FullLoader))
+         ROOT_DIR = (Path(__file__).resolve().parent / '../../../').resolve()
+         dataset_cfg.VERSION = args.version
+         create_nuscenes_info(
+diff --git a/detector/pcdet/datasets/waymo/waymo_dataset.py b/detector/pcdet/datasets/waymo/waymo_dataset.py
+index a18301a..fdabc7c 100644
+--- a/detector/pcdet/datasets/waymo/waymo_dataset.py
++++ b/detector/pcdet/datasets/waymo/waymo_dataset.py
+@@ -360,7 +360,7 @@ if __name__ == '__main__':
+     if args.func == 'create_waymo_infos':
+         import yaml
+         from easydict import EasyDict
+-        dataset_cfg = EasyDict(yaml.load(open(args.cfg_file)))
++        dataset_cfg = EasyDict(yaml.load(open(args.cfg_file), Loader=yaml.FullLoader))
+         ROOT_DIR = (Path(__file__).resolve().parent / '../../../').resolve()
+         create_waymo_infos(
+             dataset_cfg=dataset_cfg,
+diff --git a/detector/pcdet/models/__init__.py b/detector/pcdet/models/__init__.py
+index bc9a2f2..72781bb 100644
+--- a/detector/pcdet/models/__init__.py
++++ b/detector/pcdet/models/__init__.py
+@@ -19,7 +19,7 @@ def load_data_to_gpu(batch_dict):
+             continue
+         if key in ['frame_id', 'metadata', 'calib', 'image_shape']:
+             continue
+-        batch_dict[key] = torch.from_numpy(val).float().cuda()
++        batch_dict[key] = torch.from_numpy(val.astype(np.float32) if val.dtype == np.bool_ else val).float().cuda()
+ 
+ 
+ def model_fn_decorator():
+diff --git a/detector/pcdet/models/dense_heads/target_assigner/axis_aligned_target_assigner.py b/detector/pcdet/models/dense_heads/target_assigner/axis_aligned_target_assigner.py
+index dfa9cea..eb35d36 100644
+--- a/detector/pcdet/models/dense_heads/target_assigner/axis_aligned_target_assigner.py
++++ b/detector/pcdet/models/dense_heads/target_assigner/axis_aligned_target_assigner.py
+@@ -60,7 +60,7 @@ class AxisAlignedTargetAssigner(object):
+             target_list = []
+             for anchor_class_name, anchors in zip(self.anchor_class_names, all_anchors):
+                 if cur_gt_classes.shape[0] > 1:
+-                    mask = torch.from_numpy(self.class_names[cur_gt_classes.cpu() - 1] == anchor_class_name)
++                    mask = torch.from_numpy((self.class_names[cur_gt_classes.cpu() - 1] == anchor_class_name).astype(np.uint8)).bool() if hasattr(torch, "bool") else torch.from_numpy((self.class_names[cur_gt_classes.cpu() - 1] == anchor_class_name).astype(np.uint8))
+                 else:
+                     mask = torch.tensor([self.class_names[c - 1] == anchor_class_name
+                                          for c in cur_gt_classes], dtype=torch.bool)
+diff --git a/detector/tools/cfgs/dataset_configs/painted_kitti_dataset.yaml b/detector/tools/cfgs/dataset_configs/painted_kitti_dataset.yaml
+index f553328..4d4a1f5 100755
+--- a/detector/tools/cfgs/dataset_configs/painted_kitti_dataset.yaml
++++ b/detector/tools/cfgs/dataset_configs/painted_kitti_dataset.yaml
+@@ -20,7 +20,7 @@ DATA_AUGMENTOR:
+     DISABLE_AUG_LIST: ['placeholder']
+     AUG_CONFIG_LIST:
+         - NAME: gt_sampling
+-          USE_ROAD_PLANE: True
++          USE_ROAD_PLANE: False
+           DB_INFO_PATH:
+               - kitti_dbinfos_train.pkl
+           PREPARE: {
+diff --git a/detector/tools/cfgs/kitti_models/pointpillar_painted.yaml b/detector/tools/cfgs/kitti_models/pointpillar_painted.yaml
+index c06c101..83ceba4 100755
+--- a/detector/tools/cfgs/kitti_models/pointpillar_painted.yaml
++++ b/detector/tools/cfgs/kitti_models/pointpillar_painted.yaml
+@@ -24,7 +24,7 @@ DATA_CONFIG:
+         DISABLE_AUG_LIST: ['placeholder']
+         AUG_CONFIG_LIST:
+             - NAME: gt_sampling
+-              USE_ROAD_PLANE: True
++              USE_ROAD_PLANE: False
+               DB_INFO_PATH:
+                   - kitti_dbinfos_train.pkl
+               PREPARE: {
+diff --git a/detector/tools/train_utils/optimization/fastai_optim.py b/detector/tools/train_utils/optimization/fastai_optim.py
+index 5c54135..4b058b2 100644
+--- a/detector/tools/train_utils/optimization/fastai_optim.py
++++ b/detector/tools/train_utils/optimization/fastai_optim.py
+@@ -7,7 +7,7 @@ from torch import nn
+ from torch._utils import _unflatten_dense_tensors
+ from torch.nn.utils import parameters_to_vector
+ 
+-bn_types = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d, nn.SyncBatchNorm)
++bn_types = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
+ 
+ 
+ def split_bn_bias(layer_groups):
+diff --git a/painting/painting.py b/painting/painting.py
+index 135028b..b73f829 100644
+--- a/painting/painting.py
++++ b/painting/painting.py
+@@ -13,7 +13,7 @@ import mmcv
+ import pcdet_utils.calibration_kitti as calibration_kitti
+ 
+ 
+-TRAINING_PATH = "../detector/data/kitti/training/"
++TRAINING_PATH = os.environ.get("KITTI_TRAINING_PATH", "../detector/data/kitti/training/")
+ TWO_CAMERAS = True
+ SEG_NET_OPTIONS = ["deeplabv3", "deeplabv3plus", "hma"]
+ # TODO choose the segmentation network you want to use, deeplabv3 = 0 deeplabv3plus = 1 hma = 2
+@@ -53,6 +53,12 @@ class Painter:
+             a tensor H  * W * 4(deeplab)/5(deeplabv3plus), for each pixel we have 4/5 scorer that sums to 1
+         '''
+         output_reassign_softmax = None
++        _cdir = os.environ.get('SCORE_CACHE_DIR')
++        _cf = None
++        if _cdir:
++            _cf = os.path.join(_cdir, idx + '.npy') if left == 'image_2/' else os.path.join(_cdir, 'right', idx + '.npy')
++        if _cf and os.path.exists(_cf):
++            return np.load(_cf).astype(np.float32)
+         if self.seg_net_index == 0:
+             filename = self.root_split_path + left + ('%s.png' % idx)
+             input_image = Image.open(filename)
+@@ -105,6 +111,11 @@ class Painter:
+             filename = self.root_split_path + "score_hma/" + left + ('%s.npy' % idx)
+             output_reassign_softmax = np.load(filename)
+ 
++        if _cf and os.environ.get('SCORE_CACHE_WRITE'):
++            _h = output_reassign_softmax.astype(np.float16)
++            os.makedirs(os.path.dirname(_cf), exist_ok=True)
++            np.save(_cf, _h)
++            output_reassign_softmax = _h.astype(np.float32)
+         return output_reassign_softmax
+ 
+     def get_calib(self, idx):
+@@ -221,25 +232,59 @@ class Painter:
+         return augmented_lidar
+ 
+     def run(self):
+-        num_image = 7481
+-        for idx in tqdm(range(num_image)):
+-            sample_idx = "%06d" % idx
++        import cv2
++        import os
++        rot_deg = float(os.environ.get('PERT_ROT_DEG', '0'))
++        if os.environ.get('SAVE_DIR'):
++            self.save_path = os.environ['SAVE_DIR']
++        trans_m = float(os.environ.get('PERT_TRANS_M', '0'))
++        delta_t = np.zeros(3)
++        if trans_m:
++            trng = np.random.RandomState(int(os.environ.get('PERT_SEED', '0')))
++            dv = trng.normal(size=3); delta_t = dv / np.linalg.norm(dv) * trans_m
++        delta_r = np.eye(3)
++        if rot_deg:
++            rng = np.random.RandomState(int(os.environ.get('PERT_SEED', '0')))
++            ax = rng.normal(size=3); ax /= np.linalg.norm(ax)
++            delta_r = cv2.Rodrigues(ax * np.deg2rad(rot_deg))[0]
++        with open(os.environ.get('PAINT_LIST', '../detector/data/kitti/ImageSets/trainval.txt')) as f:
++            frame_ids = [line.strip() for line in f if line.strip()]
++        import time, json
++        _seg_ms, _segr_ms, _tot_ms = [], [], []
++        for sample_idx in tqdm(frame_ids):
+             # points: N * 4(x, y, z, r)
++            _t0 = time.perf_counter()
+             points = self.get_lidar(sample_idx)
+             
+             # get segmentation score from network
++            _t1 = time.perf_counter()
+             scores_from_cam = self.get_score(sample_idx, "image_2/")
++            if torch.cuda.is_available(): torch.cuda.synchronize()
++            _seg_ms.append((time.perf_counter() - _t1) * 1000)
++            _t1r = time.perf_counter()
+             scores_from_cam_r = self.get_score(sample_idx, "image_3/")
++            if torch.cuda.is_available(): torch.cuda.synchronize()
++            _segr_ms.append((time.perf_counter() - _t1r) * 1000)
+             # scores_from_cam: H * W * 4/5, each pixel have 4/5 scores(0: background, 1: bicycle, 2: car, 3: person, 4: rider)
+ 
+             # get calibration data
+             calib_fromfile = self.get_calib_fromfile(sample_idx)
++            calib_fromfile["Tr_velo2cam"][:3, :3] = delta_r @ calib_fromfile["Tr_velo2cam"][:3, :3]
++            calib_fromfile["Tr_velo2cam"][:3, 3] += delta_t
+             
+             # paint the point clouds
+             # points: N * 8
+             points = self.augment_lidar_class_scores_both(scores_from_cam_r, scores_from_cam, points, calib_fromfile)
+             
+-            np.save(self.save_path + ("%06d.npy" % idx), points)
++            np.save(self.save_path + (sample_idx + ".npy"), points)
++            _tot_ms.append((time.perf_counter() - _t0) * 1000)
++        if os.environ.get("TIMING_JSON"):
++            _k = 5  # drop warm-up frames
++            _s = np.array(_seg_ms[_k:]); _sr = np.array(_segr_ms[_k:]); _o = np.array(_tot_ms[_k:]) - _s - _sr
++            json.dump({"n_frames": len(_tot_ms), "seg_ms_mean": float(_s.mean()), "seg_ms_median": float(np.median(_s)), "seg_right_ms_mean": float(_sr.mean()), "seg_right_ms_median": float(np.median(_sr)),
++                       "paint_other_ms_mean": float(_o.mean()), "paint_other_ms_median": float(np.median(_o)),
++                       "note": "seg = get_score (file read, preprocessing, DeepLabV3+ forward, softmax reassign) OR cached .npy load; paint_other = LiDAR read + calib + projection/painting + np.save"},
++                      open(os.environ["TIMING_JSON"], "w"), indent=1)
+ 
+ if __name__ == '__main__':
+     painter = Painter(SEG_NET)

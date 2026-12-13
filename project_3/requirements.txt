@@ -1,0 +1,8 @@
+numpy==2.5.5
+opencv-python==5.1.0.95
+pillow==13.0.0
+ultralytics==8.4.220
+torch==2.15.0
+torchvision==0.29.2
+remotezip==0.12.6
+numba==0.68.1
